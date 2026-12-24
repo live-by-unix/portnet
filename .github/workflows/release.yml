@@ -45,22 +45,22 @@ jobs:
           EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
-          NAME="portnet-${TAG#v}-${TARGET}"
+          VERSION="${TAG#v}"
+          NAME="portnet-${VERSION}-${TARGET}"
           STAGE="stage/$NAME"
-          mkdir -p "$STAGE"
+          mkdir -p "$STAGE" dist
           if [[ "$TARGET" == *windows* ]]; then
             cp "target/$TARGET/release/portnet.exe" "$STAGE/portnet.exe"
           else
             cp "target/$TARGET/release/portnet" "$STAGE/portnet"
-            chmod +x "$STAGE/portnet"
+            chmod +x "$STAGE/portnet" || true
           fi
           cp README.md LICENSE "$STAGE/"
           if [[ "$EXT" == "zip" ]]; then
-            (cd stage && zip -qr "$NAME.zip" "$NAME")
-            mv "stage/$NAME.zip" "dist-$NAME.zip" 2>/dev/null || { mkdir -p dist; mv "stage/$NAME.zip" "dist/$NAME.zip"; }
+            # bsdtar on Windows runners handles .zip via -a
+            tar -a -cf "dist/$NAME.zip" -C stage "$NAME"
           else
-            tar -czf "dist-$NAME.tar.gz" -C stage "$NAME"
-            mkdir -p dist && mv "dist-$NAME.tar.gz" "dist/$NAME.tar.gz"
+            tar -czf "dist/$NAME.tar.gz" -C stage "$NAME"
           fi
           ls -la dist/
       - uses: actions/upload-artifact@v4
