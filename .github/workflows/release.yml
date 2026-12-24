@@ -1,0 +1,125 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin, ext: tar.gz }
+          - { os: macos-13, target: x86_64-apple-darwin, ext: tar.gz }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, ext: tar.gz }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, ext: tar.gz }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, ext: zip }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, ext: zip }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: build release
+        run: cargo build --release --target ${{ matrix.target }} --locked
+      - name: package
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          set -euo pipefail
+          NAME="portnet-${TAG#v}-${TARGET}"
+          STAGE="stage/$NAME"
+          mkdir -p "$STAGE"
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "target/$TARGET/release/portnet.exe" "$STAGE/portnet.exe"
+          else
+            cp "target/$TARGET/release/portnet" "$STAGE/portnet"
+            chmod +x "$STAGE/portnet"
+          fi
+          cp README.md LICENSE "$STAGE/"
+          if [[ "$EXT" == "zip" ]]; then
+            (cd stage && zip -qr "$NAME.zip" "$NAME")
+            mv "stage/$NAME.zip" "dist-$NAME.zip" 2>/dev/null || { mkdir -p dist; mv "stage/$NAME.zip" "dist/$NAME.zip"; }
+          else
+            tar -czf "dist-$NAME.tar.gz" -C stage "$NAME"
+            mkdir -p dist && mv "dist-$NAME.tar.gz" "dist/$NAME.tar.gz"
+          fi
+          ls -la dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portnet-${{ matrix.target }}
+          path: dist/*
+
+  release:
+    name: publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: checksums + manifest
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          sha256sum * > SHA256SUMS
+          VERSION="${VERSION#v}" python3 - <<'PY'
+          import hashlib, json, os, glob
+          files = []
+          for f in sorted(glob.glob("portnet-*")):
+              if f in ("SHA256SUMS", "manifest.json"):
+                  continue
+              h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+              files.append({"filename": f, "sha256": h})
+          manifest = {"name": "portnet", "version": os.environ["VERSION"], "files": files}
+          open("manifest.json", "w").write(json.dumps(manifest, indent=2))
+          PY
+          ls -la
+      - name: extract version
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: PortNet ${{ github.ref_name }}
+          body: |
+            ## PortNet ${{ github.ref_name }}
+
+            Cross-platform network process discovery and management.
+
+            | OS | Architecture | Asset |
+            |---|---|---|
+            | macOS | ARM64 | `*-aarch64-apple-darwin.tar.gz` |
+            | macOS | x86_64 | `*-x86_64-apple-darwin.tar.gz` |
+            | Linux | x86_64 | `*-x86_64-unknown-linux-gnu.tar.gz` |
+            | Linux | ARM64 | `*-aarch64-unknown-linux-gnu.tar.gz` |
+            | Windows | x86_64 | `*-x86_64-pc-windows-msvc.zip` |
+            | Windows | ARM64 | `*-aarch64-pc-windows-msvc.zip` |
+
+            Includes `SHA256SUMS` and `manifest.json`. Docs: https://live-by-unix.github.io/portnet/
+          files: artifacts/*
+          generate_release_notes: true

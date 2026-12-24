@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortNet — Discover. Inspect. Manage.</title>
+<meta name="description" content="PortNet is a cross-platform Rust TUI and CLI for discovering, inspecting, monitoring, and managing processes using network ports and connections.">
+<link rel="stylesheet" href="styles/site.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' fill='%2322d3ee'>⬡</text></svg>">
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <a class="logo" href="index.html">port<span>net</span></a>
+    <ul>
+      <li><a href="index.html" class="active">Home</a></li>
+      <li><a href="docs.html">Docs</a></li>
+      <li><a href="https://github.com/live-by-unix/portnet">GitHub</a></li>
+      <li><a href="https://github.com/live-by-unix/portnet/releases">Releases</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <span class="badge">v0.1.0 • BSD-3-Clause • Rust</span>
+    <h1>PortNet</h1>
+    <p class="sub">Discover exactly which processes own your network ports — inspect them, watch connections live, and manage them safely from the terminal.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/live-by-unix/portnet/releases">Download</a>
+      <a class="btn btn-ghost" href="docs.html">Documentation</a>
+      <a class="btn btn-ghost" href="https://github.com/live-by-unix/portnet">Source</a>
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><i></i><i></i><i></i><span>portnet — list --protocol tcp --state listen</span></div>
+<pre><span class="c">$</span> portnet list --protocol tcp --state listen
+<span class="d">14 sockets | 14 tcp | 0 udp | 14 listening | 5 processes</span>
+┌─────┬───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────┬────────┬──────┐
+│ PID ┆ PROCESS       ┆ LOCAL PORT ┆ LOCAL ADDR ┆ REMOTE PORT ┆ REMOTE ADDR ┆ PROTO ┆ STATE  ┆ USER │
+╞═════╪═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════╪════════╪══════╡
+│ 787 ┆ mediasharingd ┆ 3689       ┆ 0.0.0.0    ┆ -           ┆ -           ┆ TCP   ┆ <span class="g">LISTEN</span> ┆ AB   │
+│ 671 ┆ ControlCenter ┆ 5000       ┆ 0.0.0.0    ┆ -           ┆ -           ┆ TCP   ┆ <span class="g">LISTEN</span> ┆ AB   │
+│ 799 ┆ postgres      ┆ 5432       ┆ 127.0.0.1  ┆ -           ┆ -           ┆ TCP   ┆ <span class="g">LISTEN</span> ┆ AB   │
+│ 795 ┆ redis-server  ┆ 6379       ┆ 127.0.0.1  ┆ -           ┆ -           ┆ TCP   ┆ <span class="g">LISTEN</span> ┆ AB   │
+└─────┴───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────┴────────┴──────┘</pre>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="container">
+    <h2>Everything you need to <span class="accent">see your ports</span></h2>
+    <p class="sec-sub">A native-API discovery engine, a polished terminal UI, and a scriptable CLI — one binary, six release targets.</p>
+    <div class="grid grid-3">
+      <div class="card"><h3>Native discovery</h3><p>TCP &amp; UDP, IPv4 &amp; IPv6, on macOS (libproc/sysctl), Linux (netlink + /proc), and Windows (IP Helper). No shelling out to <code>netstat</code> or <code>lsof</code>.</p></div>
+      <div class="card"><h3>Honest ownership</h3><p>Every socket is attributed to its owning PID(s). When the OS hides ownership, PortNet says so explicitly instead of guessing.</p></div>
+      <div class="card"><h3>Safe management</h3><p>Graceful SIGTERM first, identity re-verification before every signal, protected system processes, and mandatory confirmation for anything destructive.</p></div>
+      <div class="card"><h3>Keyboard-first TUI</h3><p>Dark, cyan-accented dashboard with live refresh, search, sorting, filters, process inspector, port inspector, and a dedicated connections view.</p></div>
+      <div class="card"><h3>Scriptable CLI</h3><p><code>list</code>, <code>port</code>, <code>inspect</code>, <code>connections</code>, <code>watch</code>, <code>kill</code>, <code>info</code> — with <code>--json</code>, <code>--csv</code>, <code>--quiet</code>, and stable exit codes.</p></div>
+      <div class="card"><h3>Cross-platform</h3><p>macOS arm64/x86_64, Linux x86_64/arm64, Windows x86_64/arm64 — built and tested on native runners for every release.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="demo">
+  <div class="container">
+    <h2>Try the <span class="accent">interface</span></h2>
+    <p class="sec-sub">An interactive preview of the PortNet TUI running on <strong>simulated example data</strong>. It cannot see or touch your machine.</p>
+    <div class="demo-wrap">
+      <div class="demo-term">
+        <div class="term-bar"><i></i><i></i><i></i><span>portnet — simulated demo</span></div>
+        <div id="demoScreen">loading…</div>
+      </div>
+      <div class="demo-side">
+        <div class="card">
+          <h4>Views</h4>
+          <button data-view="Sockets" class="active">1 · Sockets</button>
+          <button data-view="Connections">2 · Connections</button>
+          <button data-view="Processes">3 · Processes</button>
+        </div>
+        <div class="card">
+          <h4>Try it</h4>
+          <p style="font-size:13.5px">Focus the terminal and press keys: <span class="kbd">↑</span><span class="kbd">↓</span> navigate, <span class="kbd">Tab</span> switch views, <span class="kbd">Enter</span> inspect, <span class="kbd">/</span> filter, <span class="kbd">s</span> sort.</p>
+          <input id="demoSearch" type="text" placeholder="filter rows… (e.g. nginx)" style="width:100%;margin-top:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 10px;font-family:var(--mono);font-size:12.5px">
+          <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--muted);font-family:var(--mono)">
+            <input type="checkbox" id="demoDialog"> simulate inspector (Enter)
+          </label>
+          <p class="sim-note">Simulated demo — example data only. The real PortNet inspects your actual system.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Install in <span class="accent">seconds</span></h2>
+    <p class="sec-sub">Prebuilt binaries for every major platform, or build from source.</p>
+    <div class="grid grid-2">
+      <div>
+<pre class="code"><span class="c"># macOS (Apple Silicon)</span>
+curl -LO https://github.com/live-by-unix/portnet/releases/latest/download/portnet-*-aarch64-apple-darwin.tar.gz
+tar xzf portnet-*.tar.gz && ./portnet/portnet
+
+<span class="c"># Linux x86_64</span>
+curl -LO https://github.com/live-by-unix/portnet/releases/latest/download/portnet-*-x86_64-unknown-linux-gnu.tar.gz
+tar xzf portnet-*.tar.gz && ./portnet/portnet</pre>
+      </div>
+      <div>
+<pre class="code"><span class="c"># from source (Rust stable)</span>
+git clone https://github.com/live-by-unix/portnet.git
+cd portnet && cargo build --release
+./target/release/portnet
+
+<span class="c"># completions</span>
+portnet completion bash  &gt; ~/.local/share/bash-completion/completions/portnet
+portnet completion zsh   &gt; ~/.zfunc/_portnet
+portnet completion fish  &gt; ~/.config/fish/completions/portnet.fish</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="container">
+    <h2>Platform <span class="accent">support</span></h2>
+    <table>
+      <tr><th>OS</th><th>Architecture</th><th>Target</th><th>Status</th></tr>
+      <tr><td>macOS</td><td>Apple Silicon</td><td><code>aarch64-apple-darwin</code></td><td class="badge-ok">✓ supported</td></tr>
+      <tr><td>macOS</td><td>Intel</td><td><code>x86_64-apple-darwin</code></td><td class="badge-ok">✓ supported</td></tr>
+      <tr><td>Linux</td><td>x86_64</td><td><code>x86_64-unknown-linux-gnu</code></td><td class="badge-ok">✓ supported</td></tr>
+      <tr><td>Linux</td><td>ARM64</td><td><code>aarch64-unknown-linux-gnu</code></td><td class="badge-ok">✓ supported</td></tr>
+      <tr><td>Windows</td><td>x86_64</td><td><code>x86_64-pc-windows-msvc</code></td><td class="badge-ok">✓ supported</td></tr>
+      <tr><td>Windows</td><td>ARM64</td><td><code>aarch64-pc-windows-msvc</code></td><td class="badge-ok">✓ supported</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p>PortNet — Discover. Inspect. Manage.<br>BSD-3-Clause · <a href="https://github.com/live-by-unix/portnet">live-by-unix/portnet</a></p>
+    <div class="links">
+      <a href="docs.html">Docs</a>
+      <a href="https://github.com/live-by-unix/portnet/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/live-by-unix/portnet/security">Security</a>
+      <a href="https://github.com/live-by-unix/portnet/blob/main/CONTRIBUTING.md">Contributing</a>
+    </div>
+  </div>
+</footer>
+
+<script src="scripts/demo.js"></script>
+</body>
+</html>

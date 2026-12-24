@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortNet — Documentation</title>
+<meta name="description" content="PortNet documentation: installation, CLI reference, TUI guide, configuration, platforms, security, and development.">
+<link rel="stylesheet" href="styles/site.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' fill='%2322d3ee'>⬡</text></svg>">
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <a class="logo" href="index.html">port<span>net</span></a>
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="docs.html" class="active">Docs</a></li>
+      <li><a href="https://github.com/live-by-unix/portnet">GitHub</a></li>
+      <li><a href="https://github.com/live-by-unix/portnet/releases">Releases</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="container docs-layout">
+  <aside class="docs-nav">
+    <a href="#install">Installation</a>
+    <a href="#quickstart">Quick start</a>
+    <a href="#cli">CLI reference</a>
+    <a href="#tui">TUI guide</a>
+    <a href="#config">Configuration</a>
+    <a href="#discovery">How discovery works</a>
+    <a href="#platforms">Platform support</a>
+    <a href="#safety">Safety &amp; security</a>
+    <a href="#dev">Development</a>
+    <a href="#changelog">Changelog</a>
+    <a href="#contributing">Contributing</a>
+  </aside>
+
+  <main class="docs-body">
+    <h1 style="font-size:36px;letter-spacing:-1px">PortNet documentation</h1>
+    <p style="color:var(--muted);margin-top:8px">Discover, inspect, monitor, and manage processes by network port — cross-platform, terminal-native.</p>
+
+    <h2 id="install">Installation</h2>
+    <p>Download prebuilt binaries from
+      <a href="https://github.com/live-by-unix/portnet/releases">GitHub Releases</a>.
+      Unix archives are <code>.tar.gz</code>; Windows archives are <code>.zip</code>.
+      Each release ships <code>SHA256SUMS</code> and a <code>manifest.json</code>.</p>
+    <table>
+      <tr><th>OS</th><th>Architecture</th><th>Asset</th></tr>
+      <tr><td>macOS</td><td>ARM64</td><td><code>aarch64-apple-darwin.tar.gz</code></td></tr>
+      <tr><td>macOS</td><td>x86_64</td><td><code>x86_64-apple-darwin.tar.gz</code></td></tr>
+      <tr><td>Linux</td><td>x86_64</td><td><code>x86_64-unknown-linux-gnu.tar.gz</code></td></tr>
+      <tr><td>Linux</td><td>ARM64</td><td><code>aarch64-unknown-linux-gnu.tar.gz</code></td></tr>
+      <tr><td>Windows</td><td>x86_64</td><td><code>x86_64-pc-windows-msvc.zip</code></td></tr>
+      <tr><td>Windows</td><td>ARM64</td><td><code>aarch64-pc-windows-msvc.zip</code></td></tr>
+    </table>
+    <p>macOS binaries are unsigned; remove the quarantine attribute after
+      downloading: <code>xattr -d com.apple.quarantine portnet</code>.</p>
+    <h3>From source</h3>
+<pre class="code">git clone https://github.com/live-by-unix/portnet.git
+cd portnet
+cargo build --release
+./target/release/portnet</pre>
+    <h3>Shell completions</h3>
+<pre class="code">portnet completion bash       # bash
+portnet completion zsh        # zsh
+portnet completion fish       # fish
+portnet completion powershell # PowerShell</pre>
+
+    <h2 id="quickstart">Quick start</h2>
+<pre class="code"><span class="c">$</span> portnet                 <span class="d"># interactive TUI</span>
+<span class="c">$</span> portnet list            <span class="d"># all sockets + owners</span>
+<span class="c">$</span> portnet port 3000       <span class="d"># everything on port 3000</span>
+<span class="c">$</span> portnet inspect 1234    <span class="d"># process report</span>
+<span class="c">$</span> portnet kill 3000       <span class="d"># terminate (asks first)</span>
+<span class="c">$</span> portnet watch           <span class="d"># live monitor</span>
+<span class="c">$</span> portnet info            <span class="d"># system + PortNet info</span></pre>
+
+    <h2 id="cli">CLI reference</h2>
+    <p>Running <code>portnet</code> with no arguments opens the TUI. Global
+      flags: <code>--json</code>, <code>--csv</code>, <code>--quiet</code>/<code>-q</code>,
+      <code>--no-color</code>.</p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><code>list</code></td><td>List sockets and owning processes. Flags: <code>--protocol tcp|udp</code>, <code>--state listen|established|…</code>, <code>--pid</code>, <code>--sort</code>, <code>--desc</code></td></tr>
+      <tr><td><code>connections</code></td><td>Like <code>list</code>, pre-filtered to sockets with remote endpoints</td></tr>
+      <tr><td><code>port &lt;n&gt;</code></td><td>All sockets on a local or remote port</td></tr>
+      <tr><td><code>inspect &lt;pid&gt;</code></td><td>Full process report incl. command line and sockets</td></tr>
+      <tr><td><code>watch</code></td><td>Live-refreshing table; <code>--interval-ms</code> (default 2000)</td></tr>
+      <tr><td><code>kill &lt;target&gt;</code></td><td>Terminate by port, or PID with <code>--pid</code>; <code>--force</code> for SIGKILL, <code>--yes</code> to skip prompt</td></tr>
+      <tr><td><code>info</code></td><td>Version, OS/arch, socket stats, config path</td></tr>
+      <tr><td><code>version</code></td><td>Print version</td></tr>
+      <tr><td><code>completion &lt;shell&gt;</code></td><td>Generate bash/zsh/fish/powershell completions</td></tr>
+    </table>
+    <h3>Exit codes</h3>
+    <ul>
+      <li><code>0</code> — success</li>
+      <li><code>1</code> — general error (bad args, discovery failure, process not found)</li>
+      <li><code>2</code> — partial failure during <code>kill</code></li>
+    </ul>
+    <h3>Scripting</h3>
+<pre class="code"><span class="c"># JSON of listening TCP sockets</span>
+portnet list --protocol tcp --state listen --json | jq -r '.[] | [.pid,.process_name,.local_port] | @tsv'
+
+<span class="c"># kill whatever owns port 3000 in CI</span>
+portnet kill 3000 --yes</pre>
+
+    <h2 id="tui">TUI guide</h2>
+    <table>
+      <tr><th>Key</th><th>Action</th></tr>
+      <tr><td><span class="kbd">q</span></td><td>Quit</td></tr>
+      <tr><td><span class="kbd">r</span></td><td>Refresh now</td></tr>
+      <tr><td><span class="kbd">/</span></td><td>Search filter</td></tr>
+      <tr><td><span class="kbd">Enter</span></td><td>Inspect selected socket/process</td></tr>
+      <tr><td><span class="kbd">K</span></td><td>Terminate selected process (confirmation required)</td></tr>
+      <tr><td><span class="kbd">p</span></td><td>Inspect a port</td></tr>
+      <tr><td><span class="kbd">s</span>/<span class="kbd">S</span></td><td>Next / previous sort column</td></tr>
+      <tr><td><span class="kbd">d</span></td><td>Toggle sort direction</td></tr>
+      <tr><td><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> / <span class="kbd">Tab</span></td><td>Sockets / Connections / Processes views</td></tr>
+      <tr><td><span class="kbd">,</span></td><td>Settings</td></tr>
+      <tr><td><span class="kbd">?</span></td><td>Help</td></tr>
+      <tr><td><span class="kbd">Esc</span></td><td>Clear filters / close dialog</td></tr>
+    </table>
+    <p>Discovery runs on a worker thread — slow scans never freeze the UI.
+      The terminal is always restored on exit, error, or interrupt.</p>
+
+    <h2 id="config">Configuration</h2>
+    <p>JSON config at the platform config dir
+      (<code>~/Library/Application Support/dev.live-by-unix.portnet/config.json</code> on macOS,
+      <code>~/.config/dev.live-by-unix.portnet/config.json</code> on Linux).</p>
+<pre class="code">{
+  "refresh_interval_ms": 2000,
+  "sort_column": "local_port",
+  "sort_descending": false,
+  "default_protocol": null,
+  "default_state": null,
+  "compact_header": false,
+  "show_help_bar": true
+}</pre>
+    <p>The Settings screen (`,`) edits these live. Env: <code>PORTNET_LOG</code>/<code>RUST_LOG</code> for logs.</p>
+
+    <h2 id="discovery">How discovery works</h2>
+    <p>PortNet enumerates every TCP/UDP socket (IPv4+IPv6) through native OS
+      APIs, normalizes wildcard remote endpoints, resolves owning PIDs, and
+      enriches each row with process metadata (name, exe, user, cmdline,
+      start time, memory). One row per (socket, PID) pair.</p>
+    <ul>
+      <li><strong>Linux</strong> — netlink/<code>/proc</code> inode→fd→PID resolution</li>
+      <li><strong>macOS</strong> — sysctl + libproc fd inspection</li>
+      <li><strong>Windows</strong> — IP Helper extended tables (owning PID per row)</li>
+    </ul>
+    <p>Unresolvable ownership is reported explicitly (<code>owner_unavailable</code>),
+      never fabricated.</p>
+
+    <h2 id="platforms">Platform support</h2>
+    <table>
+      <tr><th>Target</th><th>Backend</th><th>Notes</th></tr>
+      <tr><td><code>aarch64-apple-darwin</code></td><td>libproc/sysctl</td><td>no root for same-user sockets</td></tr>
+      <tr><td><code>x86_64-apple-darwin</code></td><td>libproc/sysctl</td><td>same</td></tr>
+      <tr><td><code>x86_64-unknown-linux-gnu</code></td><td>netlink + /proc</td><td>other users' sockets need privileges</td></tr>
+      <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>netlink + /proc</td><td>same</td></tr>
+      <tr><td><code>x86_64-pc-windows-msvc</code></td><td>IP Helper</td><td>TerminateProcess semantics</td></tr>
+      <tr><td><code>aarch64-pc-windows-msvc</code></td><td>IP Helper</td><td>same</td></tr>
+    </table>
+
+    <h2 id="safety">Safety &amp; security</h2>
+    <ul>
+      <li>No automatic termination — TUI dialog or CLI prompt/explicit <code>--yes</code> required.</li>
+      <li>SIGTERM first; SIGKILL only via <code>--force</code> or post-timeout escalation.</li>
+      <li>PID-reuse protection: exe path + start time re-verified before every signal.</li>
+      <li>Protected list: init/launchd/systemd, System, wininit, lsass, PortNet itself, PID ≤ 1.</li>
+      <li>No privilege escalation, no shell execution, no telemetry.</li>
+      <li>Command lines shown only in inspector output — never logged.</li>
+    </ul>
+    <p>Vulnerability reports: <a href="https://github.com/live-by-unix/portnet/security/advisories/new">private security advisory</a>.</p>
+
+    <h2 id="dev">Development</h2>
+<pre class="code">git clone https://github.com/live-by-unix/portnet.git
+cd portnet
+./scripts/test.sh     <span class="d"># fmt + clippy -D warnings + tests + doctests</span>
+./scripts/build.sh --release</pre>
+    <p>See <a href="https://github.com/live-by-unix/portnet/blob/main/docs/">docs/</a> in the repo for the full documentation set.</p>
+
+    <h2 id="changelog">Changelog</h2>
+    <p>See <a href="https://github.com/live-by-unix/portnet/blob/main/CHANGELOG.md">CHANGELOG.md</a> — currently at <strong>v0.1.0</strong> (initial release).</p>
+
+    <h2 id="contributing">Contributing</h2>
+    <p>Contributions welcome — see
+      <a href="https://github.com/live-by-unix/portnet/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.
+      Keep <code>./scripts/test.sh</code> green; add tests for new behavior;
+      never weaken the safety checks in <code>src/management.rs</code>.</p>
+  </main>
+</div>
+
+<footer>
+  <div class="container">
+    <p>PortNet — Discover. Inspect. Manage.<br>BSD-3-Clause · <a href="https://github.com/live-by-unix/portnet">live-by-unix/portnet</a></p>
+    <div class="links">
+      <a href="index.html">Home</a>
+      <a href="https://github.com/live-by-unix/portnet">GitHub</a>
+      <a href="https://github.com/live-by-unix/portnet/security">Security</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
