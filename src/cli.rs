@@ -371,7 +371,7 @@ fn chrono_free_now() -> String {
 }
 
 fn cmd_kill(cli: &Cli, target: &str, is_pid: bool, force: bool, yes: bool) -> Result<()> {
-    let table = ProcessTable::snapshot()?;
+    let mut table = ProcessTable::snapshot()?;
 
     let identities: Vec<ProcessIdentity> = if is_pid {
         let pid: u32 = target
@@ -436,7 +436,7 @@ fn cmd_kill(cli: &Cli, target: &str, is_pid: bool, force: bool, yes: bool) -> Re
         let result = if force {
             management::force_terminate(&table, id)
         } else {
-            management::terminate(&table, id, true, std::time::Duration::from_secs(5))
+            management::terminate(&mut table, id, true, std::time::Duration::from_secs(5))
         };
         match result {
             Ok(()) => {

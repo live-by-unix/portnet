@@ -79,7 +79,18 @@ impl ProcessTable {
         self.system.processes().keys().map(|p| p.as_u32())
     }
 
+    /// Refresh a single PID in place; dead processes are removed from the map.
+    pub fn refresh_pid(&mut self, pid: u32) {
+        self.system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[Pid::from_u32(pid)]),
+            true,
+            ProcessRefreshKind::new().with_memory(),
+        );
+    }
+
     /// Check whether a PID still refers to a live process.
+    /// Note: reflects the last refresh; call [`Self::refresh_pid`] or
+    /// [`Self::refresh`] first for a current answer.
     pub fn exists(&self, pid: u32) -> bool {
         self.system.process(Pid::from_u32(pid)).is_some()
     }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
+### Fixed
+
+- `kill` reported failure after a successful graceful termination: process
+  liveness was checked against a stale snapshot, so every termination
+  waited out the timeout and then attempted a redundant force-kill. The
+  process table is now refreshed per-PID while waiting for exit.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

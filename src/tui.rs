@@ -509,7 +509,7 @@ impl App {
         if let Dialog::KillConfirm(identity, _) = self.dialog.clone() {
             let result = self
                 .table
-                .as_ref()
+                .as_mut()
                 .map(|t| management::terminate(t, &identity, true, Duration::from_secs(5)));
             match result {
                 Some(Ok(())) => {

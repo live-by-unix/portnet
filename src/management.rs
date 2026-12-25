@@ -77,7 +77,7 @@ pub fn protection_reason(details: &ProcessDetails) -> Option<String> {
 /// fallback on Windows. Waits for exit; escalates to SIGKILL only when
 /// `escalate` is true and the process ignores the graceful request.
 pub fn terminate(
-    table: &ProcessTable,
+    table: &mut ProcessTable,
     identity: &ProcessIdentity,
     escalate: bool,
     timeout: Duration,
@@ -121,9 +121,11 @@ pub fn terminate(
         }
     }
 
-    // Wait for exit.
+    // Wait for exit, refreshing the single PID each tick so liveness is
+    // current rather than snapshot-stale.
     let deadline = Instant::now() + timeout;
     loop {
+        table.refresh_pid(identity.pid);
         if !table.exists(identity.pid) {
             return Ok(());
         }
@@ -133,6 +135,7 @@ pub fn terminate(
         std::thread::sleep(Duration::from_millis(50));
     }
 
+    table.refresh_pid(identity.pid);
     if table.exists(identity.pid) {
         if !escalate {
             return Err(PortNetError::TerminateTimeout {
@@ -158,9 +161,14 @@ pub fn terminate(
         }
         // Brief wait for the kill to land.
         let deadline = Instant::now() + Duration::from_secs(5);
-        while table.exists(identity.pid) && Instant::now() < deadline {
+        while {
+            table.refresh_pid(identity.pid);
+            table.exists(identity.pid)
+        } && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(50));
         }
+        table.refresh_pid(identity.pid);
         if table.exists(identity.pid) {
             return Err(PortNetError::TerminateFailed {
                 pid: identity.pid,
