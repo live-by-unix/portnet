@@ -154,12 +154,14 @@ pub fn discover_filtered(filter: &SocketFilter) -> Result<(Vec<SocketEntry>, Soc
 }
 
 /// Find sockets bound to a specific local port.
+///
+/// Only `local_port` matches: a socket that merely has an outbound
+/// connection *to* `port` is not "on" that port. This matters for
+/// `kill <port>`, which must never target processes that only happen
+/// to be connected to the port.
 pub fn sockets_on_port(port: u16) -> Result<Vec<SocketEntry>> {
     let all = discover()?;
-    Ok(all
-        .into_iter()
-        .filter(|e| e.local_port == port || e.remote_port == Some(port))
-        .collect())
+    Ok(all.into_iter().filter(|e| e.local_port == port).collect())
 }
 
 #[cfg(test)]

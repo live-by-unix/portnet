@@ -16,9 +16,9 @@ You will see:
   protocol, state, and user.
 - A **footer** with the active key bindings.
 
-Navigation: arrows or `j`/`k` to move, `Tab` to change views, `/` to
-search, `Enter` to inspect, `K` to terminate (with confirmation), `r` to
-refresh, `?` for help, `q` to quit.
+Navigation: arrows or `j` to move (`k` terminates — see below), `Tab` to
+change views, `/` to search, `Enter` to inspect, `k`/`K` to terminate (with
+confirmation), `r` to refresh, `?` for help, `q` or `Ctrl+C` to quit.
 
 ## Common workflows
 

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-24
+
+### Fixed
+
+- `kill <port>` (CLI and TUI port lookup) matched sockets whose *remote*
+  endpoint used the port, so it could target processes merely connected
+  to that port. Port lookups now match local binds only.
+- TUI: lowercase `k` now opens the termination dialog as documented —
+  it was previously bound to vim-style "move up", so the advertised
+  kill shortcut appeared to do nothing.
+- TUI: `Ctrl+C` now quits from anywhere, including inside dialogs and
+  text prompts (previously it was swallowed as text input).
+- TUI: status messages ("search applied", "terminated pid …", errors)
+  were never rendered; they now appear in the footer for a few seconds.
+- TUI: the configured auto-refresh interval was never used — the
+  dashboard only refreshed on demand. It now refreshes automatically
+  on `refresh_interval_ms` (default 2000 ms) without blocking the UI.
+- TUI: text prompts ignored Ctrl/Alt-modified keys instead of inserting
+  stray characters; prompts now show Enter/Esc hints.
+
 ## [0.1.1] - 2026-12-24
 
 ### Fixed

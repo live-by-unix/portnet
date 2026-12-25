@@ -21,7 +21,7 @@ connections.
 │ │  795   │ redis-server │  6379   │ -        │ TCP     │ │
 │ │  799   │ postgres     │  5432   │ -        │ TCP     │ │
 │ ╰────────┴──────────────┴─────────┴──────────┴─────────╯ │
-│ Enter:inspect  K:terminate  /:search  s:sort  Tab:view   │
+│ Enter:inspect  k:terminate  /:search  s:sort  Tab:view   │
 ╰──────────────────────────────────────────────────────────╯
 ```
 
@@ -134,11 +134,11 @@ stdin is not a terminal.
 
 | Key | Action |
 |---|---|
-| `q` | Quit |
+| `q` / `Ctrl+C` | Quit (Ctrl+C works in any dialog or prompt) |
 | `r` | Refresh now |
 | `/` | Search filter |
 | `Enter` | Inspect selected socket/process |
-| `K` | Terminate selected process (confirmation required) |
+| `k` / `K` | Terminate selected process (confirmation required) |
 | `p` | Inspect a port |
 | `s` / `S` | Next / previous sort column |
 | `d` | Toggle sort direction |
@@ -146,7 +146,7 @@ stdin is not a terminal.
 | `,` | Settings |
 | `?` | Help |
 | `Esc` | Clear filters / close dialog |
-| `↑` `↓` `j` `k` `PgUp` `PgDn` `Home` `End` | Navigate |
+| `↑` `↓` `j` `PgUp` `PgDn` `Home` `End` | Navigate |
 
 ## Configuration
 

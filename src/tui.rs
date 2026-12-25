@@ -146,8 +146,16 @@ impl App {
 
     fn event_loop(&mut self, terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<()> {
         let tick = Duration::from_millis(100);
+        let mut last_auto_refresh = Instant::now();
         loop {
             terminal.draw(|f| self.render(f))?;
+            // Auto-refresh on the configured interval. Runs on the worker
+            // thread, so a slow discovery never blocks input or rendering.
+            let interval = Duration::from_millis(self.cfg.refresh_interval_ms.max(500));
+            if !self.refreshing && last_auto_refresh.elapsed() >= interval {
+                last_auto_refresh = Instant::now();
+                self.spawn_refresh(false);
+            }
             if event::poll(tick)? {
                 if let Event::Key(key) = event::read()? {
                     if key.kind != crossterm::event::KeyEventKind::Release {
@@ -240,6 +248,7 @@ impl App {
         if self.view == View::Manage {
             let mut seen = std::collections::HashSet::new();
             base_iter
+                .filter(|e| self.filter.matches(e))
                 .filter_map(|e| e.pid)
                 .filter(|p| seen.insert(*p))
                 .count()
@@ -259,6 +268,13 @@ impl App {
     // ---------------- input handling ----------------
 
     fn handle_key(&mut self, key: KeyEvent) {
+        // Ctrl+C always quits, even inside dialogs and text prompts.
+        if key.modifiers.contains(KeyModifiers::CONTROL)
+            && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('C'))
+        {
+            self.quit = true;
+            return;
+        }
         // Dialog input takes precedence.
         if !matches!(self.dialog, Dialog::None) {
             self.handle_dialog_key(key);
@@ -274,7 +290,10 @@ impl App {
             KeyCode::Char('r') | KeyCode::Char('R') => self.request_refresh(),
             KeyCode::Char('/') => self.dialog = Dialog::SearchPrompt,
             KeyCode::Enter => self.open_inspector(),
-            KeyCode::Char('K') => self.open_kill_confirm(),
+            // 'k' (either case) opens the termination dialog. It requires
+            // explicit 'y' confirmation, so vim-style 'k' navigation was
+            // sacrificed for the far more common kill binding.
+            KeyCode::Char('k') | KeyCode::Char('K') => self.open_kill_confirm(),
             KeyCode::Char('p') | KeyCode::Char('P') => self.dialog = Dialog::PortPrompt,
             KeyCode::Char('?') => self.dialog = Dialog::Help,
             KeyCode::Char(',') => self.dialog = Dialog::Settings,
@@ -310,7 +329,7 @@ impl App {
                 };
                 self.set_status("filters cleared");
             }
-            KeyCode::Up | KeyCode::Char('k') if !ctrl => self.move_selection(-1),
+            KeyCode::Up => self.move_selection(-1),
             KeyCode::Down | KeyCode::Char('j') if !ctrl => self.move_selection(1),
             KeyCode::PageUp => self.move_selection(-10),
             KeyCode::PageDown => self.move_selection(10),
@@ -323,6 +342,9 @@ impl App {
     }
 
     fn handle_dialog_key(&mut self, key: KeyEvent) {
+        // Only unmodified (or Shift) characters go into text buffers —
+        // otherwise Ctrl/Alt combos would insert stray characters.
+        let plain_char = key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT;
         match &mut self.dialog {
             Dialog::SearchPrompt => match key.code {
                 KeyCode::Enter => {
@@ -340,7 +362,7 @@ impl App {
                 KeyCode::Backspace => {
                     self.search_buf.pop();
                 }
-                KeyCode::Char(c) => self.search_buf.push(c),
+                KeyCode::Char(c) if plain_char => self.search_buf.push(c),
                 _ => {}
             },
             Dialog::PortPrompt => match key.code {
@@ -364,7 +386,7 @@ impl App {
                 KeyCode::Backspace => {
                     self.port_buf.pop();
                 }
-                KeyCode::Char(c) if c.is_ascii_digit() => self.port_buf.push(c),
+                KeyCode::Char(c) if c.is_ascii_digit() && plain_char => self.port_buf.push(c),
                 _ => {}
             },
             Dialog::Inspector(_) | Dialog::PortView(_, _) | Dialog::Help | Dialog::Status(_) => {
@@ -462,6 +484,13 @@ impl App {
     }
 
     fn request_refresh(&mut self) {
+        self.spawn_refresh(true);
+    }
+
+    /// Spawn a discovery pass on the worker thread. `announce` controls
+    /// whether the transient "refreshing…" status is shown — automatic
+    /// interval refreshes stay silent to avoid status spam.
+    fn spawn_refresh(&mut self, announce: bool) {
         if self.refreshing {
             return;
         }
@@ -475,7 +504,9 @@ impl App {
                 let _ = tx.send(WorkerMsg::Error(e.to_string()));
             }
         });
-        self.set_status("refreshing…");
+        if announce {
+            self.set_status("refreshing…");
+        }
     }
 
     fn open_inspector(&mut self) {
@@ -551,8 +582,20 @@ impl App {
             Dialog::KillConfirm(_, details) => self.render_kill_confirm(f, area, details),
             Dialog::Help => self.render_help(f, area),
             Dialog::Settings => self.render_settings(f, area),
-            Dialog::SearchPrompt => self.render_prompt(f, area, "/", &self.search_buf),
-            Dialog::PortPrompt => self.render_prompt(f, area, "port>", &self.port_buf),
+            Dialog::SearchPrompt => self.render_prompt(
+                f,
+                area,
+                "search",
+                &self.search_buf,
+                "Enter: apply · Esc: cancel",
+            ),
+            Dialog::PortPrompt => self.render_prompt(
+                f,
+                area,
+                "port",
+                &self.port_buf,
+                "Enter: inspect · Esc: cancel",
+            ),
             Dialog::PortView(port, entries) => self.render_port_view(f, area, *port, entries),
             Dialog::QuitConfirm => self.render_quit(f, area),
             Dialog::Status(msg) => {
@@ -772,10 +815,19 @@ impl App {
             View::Manage => " Enter:inspect  k:terminate  /:search  s:sort  d:dir  Tab:view  r:refresh  ?:help  q:quit ",
             _ => " Enter:inspect  k:terminate  /:search  p:port  s:sort  d:dir  Tab:view  r:refresh  ?:help  q:quit ",
         };
-        f.render_widget(
-            Paragraph::new(Line::from(Span::styled(hints, Style::default().fg(DIM)))),
-            area,
-        );
+        let mut spans: Vec<Span> = Vec::new();
+        // Transient status messages (search applied, terminated, errors)
+        // are shown here so user actions always have visible feedback.
+        if let Some((msg, at)) = &self.status {
+            if at.elapsed() < Duration::from_secs(8) {
+                spans.push(Span::styled(
+                    format!(" {msg}  "),
+                    Style::default().fg(ACCENT),
+                ));
+            }
+        }
+        spans.push(Span::styled(hints, Style::default().fg(DIM)));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
     }
 
     fn centered_dialog(&self, percent_x: u16, percent_y: u16, area: Rect) -> Rect {
@@ -848,6 +900,7 @@ impl App {
 PortNet keys
 ─────────────
 q / Q        quit
+Ctrl+C       quit (works in any dialog or prompt)
 r / R        refresh now
 /            search filter
 Enter        inspect selected socket/process
@@ -857,11 +910,12 @@ s / S        next / previous sort column
 d / D        toggle sort direction
 1 / 2 / 3    dashboard / connections / processes view
 Tab          next view (Shift-Tab: previous)
-Esc          clear filters / close dialog
+Esc          clear filters / close dialog / cancel prompt
 ?            this help
 
 Filters: protocol, state, port, pid — set via CLI or search.
 All destructive actions require explicit confirmation.
+Auto-refresh runs every cfg.refresh_interval_ms (default 2000 ms).
 ";
         let block = Block::default()
             .borders(Borders::ALL)
@@ -906,17 +960,37 @@ All destructive actions require explicit confirmation.
         f.render_widget(Paragraph::new(text), inner);
     }
 
-    fn render_prompt(&self, f: &mut ratatui::Frame, area: Rect, label: &str, buf: &str) {
-        let text = format!("{label} {buf}▌");
+    fn render_prompt(
+        &self,
+        f: &mut ratatui::Frame,
+        area: Rect,
+        label: &str,
+        buf: &str,
+        hint: &str,
+    ) {
+        let text = format!("{label}> {buf}▌\n\n{hint}");
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(CYAN))
-            .title(" Input ");
+            .title(format!(" {label} "));
         let rect = centered_rect(50, 20, area);
         f.render_widget(Clear, rect);
         let inner = block.inner(rect);
         f.render_widget(block, rect);
-        f.render_widget(Paragraph::new(text), inner);
+        f.render_widget(
+            Paragraph::new(text).style(Style::default().fg(Color::White)),
+            inner,
+        );
+        // Hint line in dim style.
+        let hint_area = Rect {
+            y: inner.y + 2,
+            height: 1,
+            ..inner
+        };
+        f.render_widget(
+            Paragraph::new(Span::styled(hint, Style::default().fg(DIM))),
+            hint_area,
+        );
     }
 
     fn render_port_view(
@@ -1086,5 +1160,65 @@ mod tests {
         let mut app = App::new(Config::default());
         app.handle_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE));
         assert!(app.quit);
+    }
+
+    #[test]
+    fn ctrl_c_quits_from_anywhere() {
+        // Main view.
+        let mut app = App::new(Config::default());
+        app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+        assert!(app.quit);
+
+        // Inside the search prompt (previously 'c' was typed into the buffer).
+        let mut app = App::new(Config::default());
+        app.dialog = Dialog::SearchPrompt;
+        app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+        assert!(app.quit);
+        assert!(app.search_buf.is_empty());
+    }
+
+    #[test]
+    fn lowercase_k_is_terminate_not_navigation() {
+        let mut app = App::new(Config::default());
+        app.entries = vec![sample_entry(1, 22, "ssh"), sample_entry(2, 80, "http")];
+        app.selected = 1;
+        // Without a process table the confirm dialog cannot open, but 'k'
+        // must NOT move the selection (the old vim-nav binding did).
+        app.handle_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE));
+        assert_eq!(app.selected, 1);
+    }
+
+    #[test]
+    fn search_prompt_esc_cancels_without_applying() {
+        let mut app = App::new(Config::default());
+        app.dialog = Dialog::SearchPrompt;
+        app.handle_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE));
+        app.handle_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::NONE));
+        assert_eq!(app.search_buf, "ab");
+        app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(matches!(app.dialog, Dialog::None));
+        assert!(app.search_buf.is_empty());
+        assert!(app.filter.search.is_none());
+    }
+
+    #[test]
+    fn search_prompt_enter_applies_filter() {
+        let mut app = App::new(Config::default());
+        app.dialog = Dialog::SearchPrompt;
+        for c in "nginx".chars() {
+            app.handle_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        }
+        app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(matches!(app.dialog, Dialog::None));
+        assert_eq!(app.filter.search.as_deref(), Some("nginx"));
+    }
+
+    #[test]
+    fn prompts_ignore_modified_chars() {
+        let mut app = App::new(Config::default());
+        app.dialog = Dialog::SearchPrompt;
+        app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL));
+        app.handle_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::ALT));
+        assert!(app.search_buf.is_empty());
     }
 }

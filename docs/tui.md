@@ -34,17 +34,18 @@ config.
 - **Port inspector (`p`)** — enter a port to see every socket and process
   bound to it.
 - **Process inspector (`Enter`)** — full process details plus its sockets.
-- **Termination (`K`)** — shows the exact target (PID, name, user,
-  executable) and requires `y` to confirm.
+- **Termination (`k` or `K`)** — shows the exact target (PID, name, user,
+  executable) and requires `y` to confirm. `Ctrl+C` cancels.
 - **Settings (`,`)** — refresh interval, sort column/direction, compact
   header, help bar. `Esc` saves and closes.
 - **Help (`?`)** — all bindings.
 
 ## Refresh behavior
 
-Auto-refresh interval is configurable (default 2000 ms; Settings offers
-500 ms–10 s presets). `r` forces an immediate refresh. While a refresh is
-in flight the UI stays responsive and the header shows `refreshing…`.
+Auto-refresh runs every `refresh_interval_ms` (default 2000 ms; Settings
+offers 500 ms–10 s presets) on a worker thread — the UI never blocks.
+`r` forces an immediate refresh. While a refresh is in flight the header
+shows `refreshing…`.
 
 ## Terminal safety
 

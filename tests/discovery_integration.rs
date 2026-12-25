@@ -150,3 +150,29 @@ fn stdout_write_smoke() {
     writeln!(v, "ok").unwrap();
     assert_eq!(v, b"ok\n");
 }
+
+#[test]
+fn sockets_on_port_matches_local_binds_only() {
+    // Regression: sockets_on_port must not match the *remote* port of an
+    // outbound connection — `kill <port>` relies on this to avoid
+    // terminating unrelated processes that are merely connected to it.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().unwrap().port();
+    let _client = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    let (_server_side, _) = listener.accept().expect("accept");
+
+    let entries = discovery::sockets_on_port(port).expect("discovery");
+    assert!(!entries.is_empty(), "expected sockets bound to port {port}");
+    assert!(
+        entries.iter().all(|e| e.local_port == port),
+        "every returned socket must be bound locally to {port}: {entries:?}"
+    );
+    // The client side has remote_port == port but an ephemeral local port;
+    // it must not be returned.
+    assert!(
+        entries
+            .iter()
+            .all(|e| !(e.local_port != port && e.remote_port == Some(port))),
+        "outbound connections to port {port} must not match"
+    );
+}

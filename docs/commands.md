@@ -39,7 +39,9 @@ still emitted).
 
 Pipeline:
 
-1. Resolve targets (port → unique PIDs, or direct PID).
+1. Resolve targets (port → unique PIDs of sockets **bound locally** to
+   that port — outbound connections *to* the port are ignored — or a
+   direct PID with `--pid`).
 2. Print each target's description; warn when `protection_reason` matches.
 3. Confirm interactively (`[y/N]`) unless `--yes`; non-TTY stdin without
    `--yes` is an error.
